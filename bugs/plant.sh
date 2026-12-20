@@ -12,7 +12,8 @@ TARGET=${RLE_TARGET:-//rattle:rle.dev}
 RT=$ROOT/rattle/src/codec.rt
 RS=$ROOT/rust/src/codec.rs
 cp "$RT" "$RT.orig"; cp "$RS" "$RS.orig"
-trap 'mv "$RT.orig" "$RT"; mv "$RS.orig" "$RS"' EXIT
+# `touch` after restoring: mv keeps the old time, and cargo would keep the last bug's build.
+trap 'mv "$RT.orig" "$RT"; mv "$RS.orig" "$RS"; touch "$RT" "$RS"' EXIT
 
 plant() {
   local name=$1 from=$2 to=$3
