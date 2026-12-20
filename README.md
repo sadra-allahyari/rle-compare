@@ -34,6 +34,7 @@ A stream is a list of pairs `(count, byte)`, where each pair stands for `count` 
 
 ```
 README.md             this file
+LICENSE               MIT
 MODULE.bazel          the Bazel module for the Rattle side (plus .bazelrc, .bazelversion)
 rust/
   Cargo.toml
@@ -206,3 +207,7 @@ cargo build --release --manifest-path rust/Cargo.toml && bazel build //rattle:rl
 - Rattle is a **research preview**: it's not maintained, not security audited, and only targets x86-64 Linux. Its proofs rest on [stated assumptions](https://github.com/anthropics/rattle/blob/main/rattle/docs/THREAT_MODEL.md). For example, the compilation of source to MIR is trusted.
 - A proof is only as good as its spec, as section 4 shows. Here the spec is about 20 lines, which makes it easy to check by eye, and is the point.
 - The contracts cover `codec.rt`. The IO glue in `main.rs` is proved safe but has no contract, so the guarantee is about the codec, not about what the program prints.
+
+## License
+
+MIT, see [LICENSE](LICENSE). Rattle itself is under Apache 2.0.
