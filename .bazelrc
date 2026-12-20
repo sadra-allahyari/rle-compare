@@ -1,0 +1,2 @@
+# This takes your own options for Rattle's folder, as Rattle's tests/outside does.
+try-import %workspace%/../rattle/rattle/user.bazelrc

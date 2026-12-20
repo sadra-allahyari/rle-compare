@@ -1,0 +1,47 @@
+from RattleGenerated.Prelude use ThisTarget
+mod invariants ⦃this_target : ThisTarget⦄ where
+
+from Rattle.rle.crate.given use codec-decode-given, codec-encode-given
+from Rattle.rle.specs use expand
+from Prim.Native.Nat use suc, zero
+from RattleGenerated.Prelude use
+    Bool, Err, List, None, Ok, Option, Result, Some, [], bit_and, bit_or, bit_xor, cond, drop, eqb, false,
+    inl, inr, leb, length, ltb, max, min, not, pos, refl, take, true, ℕ, ℤ, ⊤, ◌%◌, ◌&&◌, ◌*◌, ◌*ℤ◌, ◌++◌,
+    ◌+◌, ◌+ℤ◌, ◌-◌, ◌-ℤ◌, ◌/◌, ◌<◌, ◌<ℤ◌, ◌>◌, ◌^◌, ◌||◌, ◌↔◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌≤◌, ◌≤ℤ◌, ◌≥◌, ◌⊎◌
+from Rattle.core.specs.Lemmas.Unsafe.Elements use
+    at_back, at_bound, at_front, at_set, at_set_other, at_set_same, at_take, drop_next, has_some,
+    swap_permutes, take_next
+from native.List use
+    elements, get_elem?, get_elem?-eq-get_or, get_elem?-eq-none, get_or, lengths, replicate, set
+from std.List use Perm, append-nil, append_assoc, map, reverse
+use std.List.Perm
+from std.Path use ap, subst, sym, ◌∙◌
+
+-- `out` stands for the input up to `i`. The inner loop has found `run` copies of `byte`.
+abbrev pub codec-encode {𝓁} : codec-encode-given {𝓁, _}
+codec-encode = record {
+  loop-i = λ now.
+    (now.i ≤ length now.input.now) × (length now.out % 2 ≡ 0)
+    × (expand now.out ≡ take now.i now.input.now);
+  loop-i-measure = λ now. length now.input - now.i;
+  loop-run = λ now.
+    (1 ≤ now.run) × (now.run ≤ 255) × (now.i + now.run ≤ length now.input.now)
+    × (length now.out % 2 ≡ 0) × (expand now.out ≡ take now.i now.input.now)
+    × (take (now.i + now.run) now.input.now ≡ take now.i now.input.now ++ replicate now.run now.byte);
+  loop-run-measure = λ now. 255 - now.run;
+}
+
+-- `out`, then what the rest of the input stands for, is what the whole input stands for.
+abbrev pub codec-decode {𝓁} : codec-decode-given {𝓁, _}
+codec-decode = record {
+  loop-i = λ now.
+    (now.i ≤ length now.input.now) × (now.i % 2 ≡ 0) × (length now.input.now % 2 ≡ 0)
+    × (now.out ++ expand (drop now.i now.input.now) ≡ expand now.input.now);
+  loop-i-measure = λ now. length now.input - now.i;
+  loop-k = λ now.
+    (now.k ≤ now.count) × (now.i + 1 < length now.input.now)
+    × (now.i % 2 ≡ 0) × (length now.input.now % 2 ≡ 0)
+    × (now.out ++ replicate (now.count - now.k) now.byte ++ expand (drop (now.i + 2) now.input.now)
+       ≡ expand now.input.now);
+  loop-k-measure = λ now. now.count - now.k;
+}

@@ -1,0 +1,78 @@
+from RattleGenerated.Prelude use ThisTarget
+mod proofs ⦃this_target : ThisTarget⦄ where
+
+from Rattle.core.specs.Lemmas.Auto use auto
+from Rattle.rle.crate.needs use codec-decode-returns-clause-valid-goal
+from Rattle.rle.specs use expand
+from native.List use drop-length, length-append, replicate-append-replicate, take-length
+from Prim.Native.Nat use suc, zero
+from RattleGenerated.Prelude use
+    Bool, Err, List, None, Ok, Option, Result, Some, [], bit_and, bit_or, bit_xor, cond, drop, eqb, false,
+    inl, inr, leb, length, ltb, max, min, not, pos, refl, take, true, ℕ, ℤ, ⊤, ◌%◌, ◌&&◌, ◌*◌, ◌*ℤ◌, ◌++◌,
+    ◌+◌, ◌+ℤ◌, ◌-◌, ◌-ℤ◌, ◌/◌, ◌<◌, ◌<ℤ◌, ◌>◌, ◌^◌, ◌||◌, ◌↔◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌≤◌, ◌≤ℤ◌, ◌≥◌, ◌⊎◌
+from Rattle.core.specs.Lemmas.Unsafe.Elements use
+    at_back, at_bound, at_front, at_set, at_set_other, at_set_same, at_take, drop_next, has_some,
+    swap_permutes, take_next
+from native.List use
+    elements, get_elem?, get_elem?-eq-get_or, get_elem?-eq-none, get_or, lengths, replicate, set
+from std.List use Perm, append-nil, append_assoc, map, reverse
+use std.List.Perm
+from std.Path use ap, subst, sym, ◌∙◌
+
+-- Facts about `expand` and `replicate` that the loops need. Each is a short induction
+-- or a step of algebra; the default tactic uses them below.
+
+pub replicate-one-more : (n b : ℕ) → replicate (n + 1) b ≡ replicate n b ++ [ b ]
+unfolding replicate
+replicate-one-more n b = sym (replicate-append-replicate n 1 b)
+
+pub replicate-one : (b : ℕ) → replicate 1 b ≡ [ b ]
+unfolding replicate
+replicate-one b = refl
+
+pub replicate-zero : (b : ℕ) → replicate 0 b ≡ []
+unfolding replicate
+replicate-zero b = refl
+
+pub replicate-take-one : (n k b : ℕ) → k < n → replicate (n - k) b ≡ b ∷ replicate (n - (k + 1)) b
+unfolding replicate
+replicate-take-one n k b below =
+  let e : n - k ≡ suc (n - (k + 1)) = omega in ap (λ m. replicate m b) e
+
+pub replicate-none : (n k b : ℕ) → n ≤ k → replicate (n - k) b ≡ []
+unfolding replicate
+replicate-none n k b done =
+  let e : n - k ≡ zero = omega in ap (λ m. replicate m b) e
+
+-- What a list of whole pairs, followed by anything, stands for.
+pub expand-append : (xs ys : List ℕ) → length xs % 2 ≡ 0 → expand (xs ++ ys) ≡ expand xs ++ expand ys
+expand-append [] ys _ = refl
+expand-append (n ∷ []) ys even = absurd (grind (lengths, even))
+expand-append (n ∷ b ∷ xs) ys even =
+  let rest : length xs % 2 ≡ 0 = grind (lengths, even) in
+  grind (append_assoc, expand-append xs ys rest)
+
+-- One more pair, as `encode` pushes it.
+pub expand-pair : (xs : List ℕ) (n b : ℕ) → length xs % 2 ≡ 0
+    → expand ((xs ++ [ n ]) ++ [ b ]) ≡ expand xs ++ replicate n b
+expand-pair xs n b even =
+  ap expand (append_assoc xs [ n ] [ b ]) ∙ expand-append xs [ n, b ] even ∙ grind (append-nil)
+
+-- The pair at an even place `i`, as `decode` reads it.
+pub drop-pair : (xs : List ℕ) (i : ℕ) {a b : ℕ}
+    → get_elem? xs i ≡ Some a → get_elem? xs (i + 1) ≡ Some b → drop i xs ≡ a ∷ b ∷ drop (i + 2) xs
+drop-pair xs i {a} {b} fa fb =
+  drop_next xs i fa ∙ ap (λ r. a ∷ r) (drop_next xs (i + 1) fb ∙ ap (λ m. b ∷ drop m xs) (omega))
+
+pub ruleset default_tactic = (auto, elements, lengths, append_assoc, append-nil, take-length, drop-length,
+    replicate-one-more, replicate-one, replicate-zero, replicate-take-one, replicate-none, expand-pair, drop-pair, take_next)
+
+-- When `decode`'s loop ends, `i` is the input's length, so nothing of the input is left
+-- and `out` is all that it stands for.
+pub codec-decode-returns-clause-valid {𝓁} : codec-decode-returns-clause-valid-goal {𝓁}
+codec-decode-returns-clause-valid known out same =
+  let input = known.args.input.now in
+  let at_end : known.loop-i.i ≡ length input =
+    omega (known.loop-i.invariant.0, known.loop-i-test.is, known.len-2.ensures.value) in
+  let rest : drop known.loop-i.i input ≡ [] = ap (λ n. drop n input) at_end ∙ drop-length input in
+  grind (append-nil, rest, known.loop-i.invariant.3, same)

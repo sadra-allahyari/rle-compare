@@ -1,0 +1,7 @@
+load("@rattle//bazel:rules.bzl", "rattle_binary")
+
+rattle_binary(
+    name = "rle",
+    o3 = True,  # Every optimization pass. See bench/ for how it compares with Rust.
+    deps = ["@rattle//library/std"],
+)

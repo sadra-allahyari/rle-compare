@@ -1,0 +1,9 @@
+"""RLE in Rattle, beside the same program in Rust. Rattle's source is expected beside this folder."""
+
+module(name = "rle_compare")
+
+bazel_dep(name = "rattle")
+local_path_override(
+    module_name = "rattle",
+    path = "../rattle/rattle",  # Change this if your clone of Rattle is elsewhere.
+)
