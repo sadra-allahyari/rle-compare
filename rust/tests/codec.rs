@@ -60,6 +60,28 @@ fn random_round_trips() {
     }
 }
 
+/// What Rattle's `canonical` clause proves: counts are 1 to 255, and a pair is followed
+/// by one of the same byte only when it is full. Without it, an encoder that writes
+/// `(1, byte)` for every byte would pass the round trip.
+fn is_canonical(packed: &[u8]) -> bool {
+    let pairs: Vec<&[u8]> = packed.chunks(2).collect();
+    pairs.iter().all(|pair| pair[0] >= 1)
+        && pairs.windows(2).all(|w| w[0][1] != w[1][1] || w[0][0] == 255)
+}
+
+#[test]
+fn random_encodings_are_canonical() {
+    let mut rng = Rng(7);
+    for _ in 0..20_000 {
+        let mut data = Vec::new();
+        for _ in 0..rng.next() % 20 {
+            let len = if rng.next() % 4 == 0 { rng.next() % 600 } else { rng.next() % 8 };
+            data.extend(std::iter::repeat_n((rng.next() % 4) as u8, len as usize));
+        }
+        assert!(is_canonical(&encode(&data)), "{data:?}");
+    }
+}
+
 #[test]
 fn random_garbage_never_panics() {
     let mut rng = Rng(42);

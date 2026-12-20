@@ -5,11 +5,13 @@
 /// The longest run that one pair holds: its count has to fit in a byte.
 const MAX_RUN: usize = 255;
 
-/// Proved: decoding the result gives `input` back, and the result is whole pairs.
+/// Proved: decoding the result gives `input` back, the result is whole pairs, and it
+/// is canonical: each run takes as few pairs as it can, so no valid stream is shorter.
 #[total]
 pub fn encode(input: &[u8]) -> Vec<u8>
     ensures round_trip { specs.expand result ≡ input.now }
     ensures pairs { length result % 2 ≡ 0 }
+    ensures canonical { specs.Canonical result }
 {
     let mut out = Vec::new();
     let mut i = 0;

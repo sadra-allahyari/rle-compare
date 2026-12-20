@@ -3,7 +3,7 @@ mod proofs ⦃this_target : ThisTarget⦄ where
 
 from Rattle.core.specs.Lemmas.Auto use auto
 from Rattle.rle.crate.needs use codec-decode-returns-clause-valid-goal
-from Rattle.rle.specs use expand
+from Rattle.rle.specs use Canonical, Follows, Joins, expand
 from native.List use drop-length, length-append, replicate-append-replicate, take-length
 from Prim.Native.Nat use suc, zero
 from RattleGenerated.Prelude use
@@ -64,8 +64,37 @@ pub drop-pair : (xs : List ℕ) (i : ℕ) {a b : ℕ}
 drop-pair xs i {a} {b} fa fb =
   drop_next xs i fa ∙ ap (λ r. a ∷ r) (drop_next xs (i + 1) fb ∙ ap (λ m. b ∷ drop m xs) (omega))
 
+-- One more pair keeps a stream canonical, if the stream may be followed by its byte.
+pub canonical-pair : (xs : List ℕ) (n c : ℕ) → length xs % 2 ≡ 0 → Canonical xs → Follows xs c
+    → 1 ≤ n → n ≤ 255 → Canonical ((xs ++ [ n ]) ++ [ c ])
+canonical-pair xs n c even can fol lo hi =
+  subst Canonical (sym (append_assoc xs [ n ] [ c ])) (canonical-snoc xs n c even can fol lo hi)
+  where
+    canonical-snoc : (xs : List ℕ) (n c : ℕ) → length xs % 2 ≡ 0 → Canonical xs → Follows xs c
+        → 1 ≤ n → n ≤ 255 → Canonical (xs ++ [ n, c ])
+    canonical-snoc [] n c _ _ _ lo hi = (lo, hi, tt, tt)
+    canonical-snoc (a ∷ []) n c even _ _ _ _ = absurd (grind (lengths, even))
+    canonical-snoc (a ∷ b ∷ []) n c _ can fol lo hi = (can.0, can.1, fol, (lo, hi, tt, tt))
+    canonical-snoc (a ∷ b ∷ m ∷ []) n c even _ _ _ _ = absurd (grind (lengths, even))
+    canonical-snoc (a ∷ b ∷ m ∷ d ∷ rest) n c even can fol lo hi =
+      (can.0, can.1, can.2, canonical-snoc (m ∷ d ∷ rest) n c (grind (lengths, even)) can.3 fol lo hi)
+
+-- What may follow a stream that ends in the pair (n, c).
+pub follows-pair : (xs : List ℕ) (n c d : ℕ) → length xs % 2 ≡ 0 → (c ≡ d → n ≡ 255)
+    → Follows ((xs ++ [ n ]) ++ [ c ]) d
+follows-pair xs n c d even full =
+  subst (λ ys. Follows ys d) (sym (append_assoc xs [ n ] [ c ])) (follows-snoc xs n c d even full)
+  where
+    follows-snoc : (xs : List ℕ) (n c d : ℕ) → length xs % 2 ≡ 0 → (c ≡ d → n ≡ 255)
+        → Follows (xs ++ [ n, c ]) d
+    follows-snoc [] n c d _ full = full
+    follows-snoc (a ∷ []) n c d even _ = absurd (grind (lengths, even))
+    follows-snoc (a ∷ b ∷ []) n c d _ full = full
+    follows-snoc (a ∷ b ∷ m ∷ rest) n c d even full =
+      follows-snoc (m ∷ rest) n c d (grind (lengths, even)) full
+
 pub ruleset default_tactic = (auto, elements, lengths, append_assoc, append-nil, take-length, drop-length,
-    replicate-one-more, replicate-one, replicate-zero, replicate-take-one, replicate-none, expand-pair, drop-pair, take_next)
+    replicate-one-more, replicate-one, replicate-zero, replicate-take-one, replicate-none, expand-pair, drop-pair, take_next, canonical-pair, follows-pair)
 
 -- When `decode`'s loop ends, `i` is the input's length, so nothing of the input is left
 -- and `out` is all that it stands for.

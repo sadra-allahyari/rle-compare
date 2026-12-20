@@ -2,7 +2,7 @@ from RattleGenerated.Prelude use ThisTarget
 mod invariants ⦃this_target : ThisTarget⦄ where
 
 from Rattle.rle.crate.given use codec-decode-given, codec-encode-given
-from Rattle.rle.specs use expand
+from Rattle.rle.specs use Canonical, Follows, expand
 from Prim.Native.Nat use suc, zero
 from RattleGenerated.Prelude use
     Bool, Err, List, None, Ok, Option, Result, Some, [], bit_and, bit_or, bit_xor, cond, drop, eqb, false,
@@ -22,12 +22,14 @@ abbrev pub codec-encode {𝓁} : codec-encode-given {𝓁, _}
 codec-encode = record {
   loop-i = λ now.
     (now.i ≤ length now.input.now) × (length now.out % 2 ≡ 0)
-    × (expand now.out ≡ take now.i now.input.now);
+    × (expand now.out ≡ take now.i now.input.now)
+    × Canonical now.out × ((b : ℕ) → get_elem? now.input.now now.i ≡ Some b → Follows now.out b);
   loop-i-measure = λ now. length now.input - now.i;
   loop-run = λ now.
     (1 ≤ now.run) × (now.run ≤ 255) × (now.i + now.run ≤ length now.input.now)
     × (length now.out % 2 ≡ 0) × (expand now.out ≡ take now.i now.input.now)
-    × (take (now.i + now.run) now.input.now ≡ take now.i now.input.now ++ replicate now.run now.byte);
+    × (take (now.i + now.run) now.input.now ≡ take now.i now.input.now ++ replicate now.run now.byte)
+    × Canonical now.out × Follows now.out now.byte;
   loop-run-measure = λ now. 255 - now.run;
 }
 

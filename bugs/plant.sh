@@ -44,3 +44,7 @@ plant "bounds test after the read" \
   'i + run < input.len() && input[i + run] == byte' 'input[i + run] == byte && i + run < input.len()'
 plant "decode reads pairs off by one" \
   'i += 2;' 'i += 1;'
+# The contracts of the first commit allowed this one: its output still decodes to the
+# input, but it never compresses. The `canonical` clause now refuses it.
+plant "encoder never extends a run (output twice the input)" \
+  'while run < MAX_RUN &&' 'while run < 1 &&'

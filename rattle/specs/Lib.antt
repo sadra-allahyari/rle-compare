@@ -20,3 +20,25 @@ abbrev pub expand : List ℕ → List ℕ
 expand [] = []
 expand (_ ∷ []) = []
 expand (n ∷ b ∷ rest) = replicate n b ++ expand rest
+
+-- A stream may be followed by a pair of `byte` unless that would split a run: its last
+-- pair has the same byte and room for more.
+abbrev pub Follows : List ℕ → ℕ → Type 0
+Follows [] _ = ⊤
+Follows (_ ∷ []) _ = ⊤
+Follows (n ∷ b ∷ []) byte = b ≡ byte → n ≡ 255
+Follows (_ ∷ _ ∷ m ∷ rest) byte = Follows (m ∷ rest) byte
+
+-- A pair (n, b) may be followed by `rest` unless that would split a run.
+abbrev pub Joins : ℕ → ℕ → List ℕ → Type 0
+Joins _ _ [] = ⊤
+Joins _ _ (_ ∷ []) = ⊤
+Joins n b (_ ∷ c ∷ _) = b ≡ c → n ≡ 255
+
+-- The one stream that a list stands for: every count is 1 to 255, and a pair is
+-- followed by one of the same byte only when it is full. So no stream for the same
+-- list is shorter.
+abbrev pub Canonical : List ℕ → Type 0
+Canonical [] = ⊤
+Canonical (_ ∷ []) = ⊤
+Canonical (n ∷ b ∷ rest) = (1 ≤ n) × (n ≤ 255) × Joins n b rest × Canonical rest
