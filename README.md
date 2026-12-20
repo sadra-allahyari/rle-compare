@@ -11,10 +11,32 @@ rle decode < packed > input
 
 A stream is a list of pairs `(count, byte)`, where each pair stands for `count` copies of `byte`. `aaaaabbbc` becomes `05 61 03 62 01 63`. Counts go from 1 to 255, so a longer run takes several pairs. This is the scheme behind PackBits, TIFF, BMP and PCX.
 
+## TL;DR
+
+- **The code is identical in both languages.** Rattle adds only contracts: what each function promises, for every possible input.
+
+  ```diff
+  - pub fn encode(input: &[u8]) -> Vec<u8> {
+  + #[total]                                              // never panics, always ends
+  + pub fn encode(input: &[u8]) -> Vec<u8>
+  +     ensures round_trip { specs.expand result ≡ input.now }   // decode(encode(x)) == x
+  +     ensures pairs { length result % 2 ≡ 0 }
+  +     ensures canonical { specs.Canonical result }             // as short as the format allows
+  + {
+  ```
+
+- **Rattle proves these at compile time**, along with no overflow, no out-of-bounds read and no panic, on any input. Rust can only test them.
+- **6 planted bugs:** Rattle refused all 6 before anything ran. Rust compiled all 6, and its tests caught them, because I had thought of those cases.
+- **The real lesson:** the first contracts were too weak. An encoder that never compresses, and doubles every file, **passed the full proof**. A proof checks the code against the spec; nothing checks the spec but you. ([Section 4](#4-does-rattle-replace-tests))
+- **Same speed as Rust, a smaller binary.**
+
 ## Layout
 
 ```
+README.md             this file
+MODULE.bazel          the Bazel module for the Rattle side (plus .bazelrc, .bazelversion)
 rust/
+  Cargo.toml
   src/main.rs         IO glue (stdin, args, stdout)
   src/codec.rs        encode, decode, round_trip
   tests/codec.rs      examples, edge cases, 60,000 random cases
@@ -77,12 +99,12 @@ All measurements are from Dec 2026: Rattle built from source at its initial rele
 
 | Bug | Rattle | Rust compiler | Rust tests |
 |---|---|---|---|
-| `MAX_RUN = 256`: a run of 256 overflows the `u8` count to 0, losing data | ❌ refused: the loop invariant `run ≤ 255` fails | compiles: `as u8` truncates silently | caught by 3 tests, including `long_runs_split_at_255` |
-| Decode drops the odd-length check, so a truncated stream reads past the end | ❌ refused: the invariant needs an even length | compiles | caught: panic in `malformed_input` and `random_garbage_never_panics` |
-| Encode does `i += 1` instead of `i += run` | ❌ refused: `loop-i-preserved` (the output no longer means the input) | compiles | caught by 4 tests |
-| `input[i + run] == byte && i + run < len`: bounds test after the read | ❌ refused: `in_bounds-input-2`, line 19 | compiles | caught by 4 tests: index-out-of-bounds panic |
-| Decode does `i += 1` (pairs misaligned) | ❌ refused: `loop-i-preserved` | compiles | caught by all 5 tests that decode |
-| Encode never extends a run, so it writes `(1, byte)` for every byte and doubles every file | ❌ refused, **but only since the `canonical` clause was added**. The first version's contracts accepted it: see section 4 | compiles | caught by `examples` and `random_encodings_are_canonical` |
+| `MAX_RUN = 256`: a run of 256 overflows the `u8` count to 0, losing data | ✅ refused: the loop invariant `run ≤ 255` fails | compiles: `as u8` truncates silently | ✅ caught by 3 tests, including `long_runs_split_at_255` |
+| Decode drops the odd-length check, so a truncated stream reads past the end | ✅ refused: the invariant needs an even length | compiles | ✅ caught: panic in `malformed_input` and `random_garbage_never_panics` |
+| Encode does `i += 1` instead of `i += run` | ✅ refused: `loop-i-preserved` (the output no longer means the input) | compiles | ✅ caught by 4 tests |
+| `input[i + run] == byte && i + run < len`: bounds test after the read | ✅ refused: `in_bounds-input-2`, line 21 | compiles | ✅ caught by 4 tests: index-out-of-bounds panic |
+| Decode does `i += 1` (pairs misaligned) | ✅ refused: `loop-i-preserved` | compiles | ✅ caught by all 5 tests that decode |
+| Encode never extends a run, so it writes `(1, byte)` for every byte and doubles every file | ✅ refused, **but only since the `canonical` clause was added**. The first version's contracts accepted it: see section 4 | compiles | ✅ caught by `examples` and `random_encodings_are_canonical` |
 
 **An honest reading:** good Rust tests caught every one of these bugs as well. The difference is in what each side had to write, and what it guarantees:
 - The Rust tests catch the bugs because someone thought of runs of exactly 256 and of truncated input. The random tests cover 60,000 inputs.
